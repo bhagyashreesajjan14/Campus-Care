@@ -1,7 +1,6 @@
 package com.campuscare.service;
 
 import com.campuscare.model.*;
-import com.campuscare.repository.AttachmentRepository;
 import com.campuscare.repository.GrievanceRepository;
 import com.campuscare.repository.PriorityAuditLogRepository;
 import com.campuscare.repository.ResolverRepository;
