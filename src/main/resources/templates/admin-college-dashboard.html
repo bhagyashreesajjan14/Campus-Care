@@ -19,7 +19,7 @@
         }
     </script>
 </head>
-<body class="bg-slate-50 text-slate-800 antialiased min-h-screen" x-data="{ search: '', showModal: false, activeTicketId: null }">
+<body class="bg-slate-50 text-slate-800 antialiased min-h-screen" x-data="{ search: '', showModal: false, showPriorityModal: false, activeTicketId: null, currentPriority: '' }">
 
     <nav class="bg-indigo-900 text-white shadow-lg sticky top-0 z-50">
         <div class="max-w-7xl mx-auto px-4 h-16 flex items-center justify-between">
@@ -37,10 +37,14 @@
         <h1 class="text-3xl font-extrabold mb-8">College Grievances Overview</h1>
 
         <!-- Stats -->
-        <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
+        <div class="grid grid-cols-1 md:grid-cols-4 gap-6 mb-8">
             <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-200">
                 <p class="text-slate-500 font-bold uppercase text-sm mb-2">Total Tickets</p>
                 <h3 class="text-4xl font-black text-indigo-900" th:text="${totalTickets}">0</h3>
+            </div>
+            <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-200">
+                <p class="text-slate-500 font-bold uppercase text-sm mb-2">Unassessed</p>
+                <h3 class="text-4xl font-black text-amber-500" th:text="${unassessedCount}">0</h3>
             </div>
             <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-200">
                 <p class="text-slate-500 font-bold uppercase text-sm mb-2">In Progress</p>
@@ -54,6 +58,10 @@
 
         <div th:if="${param.success}" class="bg-emerald-50 text-emerald-800 p-4 rounded-xl mb-6 flex items-center gap-3">
             <i data-lucide="check-circle" class="w-5 h-5 text-emerald-600"></i> Status successfully updated.
+        </div>
+
+        <div th:if="${param.priorityUpdated}" class="bg-indigo-50 text-indigo-800 p-4 rounded-xl mb-6 flex items-center gap-3 border border-indigo-200">
+            <i data-lucide="shield-check" class="w-5 h-5 text-indigo-600"></i> Priority and SLA deadline successfully updated with audit record.
         </div>
 
         <!-- Tickets -->
@@ -81,6 +89,7 @@
                             <td class="px-6 py-4">
                                 <span class="font-black text-slate-800 block mb-1">#CC-[[${t.id}]]</span>
                                 <span th:if="${t.isEscalated()}" class="text-xs font-bold text-white bg-red-600 px-2 py-0.5 rounded block w-fit mb-1">ESCALATED</span>
+                                <span th:if="${t.priority == null}" class="text-xs font-bold text-amber-700 bg-amber-100 border border-amber-300 px-2 py-0.5 rounded">UNASSESSED</span>
                                 <span th:if="${t.priority != null and t.priority.name() == 'CRITICAL'}" class="text-xs font-bold text-red-700 bg-red-100 px-2 py-0.5 rounded">CRITICAL</span>
                                 <span th:if="${t.priority != null and t.priority.name() == 'HIGH'}" class="text-xs font-bold text-red-600 bg-red-50 px-2 py-0.5 rounded">HIGH</span>
                                 <span th:if="${t.priority != null and t.priority.name() == 'MEDIUM'}" class="text-xs font-bold text-amber-600 bg-amber-50 px-2 py-0.5 rounded">MEDIUM</span>
@@ -99,13 +108,30 @@
                                 <div class="text-xs text-slate-500 truncate w-48" th:text="${t.description}">Desc</div>
                             </td>
                             <td class="px-6 py-4">
-                                <span class="font-bold px-3 py-1 rounded-full text-xs"
+                                <span class="font-bold px-3 py-1 rounded-full text-xs block w-fit mb-1"
                                       th:classappend="${t.status != null and t.status.name() == 'RESOLVED'} ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'"
                                       th:text="${t.status}">Status</span>
+                                <small class="text-xs text-slate-500" th:if="${t.slaDeadline != null}">
+                                    SLA: <span th:text="${#temporals.format(t.slaDeadline, 'dd MMM HH:mm')}"></span>
+                                </small>
+                                <small class="text-xs text-amber-600 italic block" th:if="${t.priority == null}">
+                                    SLA pending assessment
+                                </small>
                             </td>
-                            <td class="px-6 py-4 text-right">
-                                <button th:data-id="${t.id}" @click="activeTicketId = $el.dataset.id; showModal = true" class="text-indigo-600 hover:text-indigo-900 font-bold text-sm bg-indigo-50 hover:bg-indigo-100 px-4 py-2 rounded-lg transition">Update Status</button>
+                            <td class="px-6 py-4 text-right whitespace-nowrap">
+                                <button th:data-id="${t.id}" th:data-priority="${t.priority != null ? t.priority.name() : ''}"
+                                        @click="activeTicketId = $el.dataset.id; currentPriority = $el.dataset.priority; showPriorityModal = true"
+                                        class="text-indigo-600 hover:text-indigo-900 font-bold text-xs bg-indigo-50 hover:bg-indigo-100 px-3 py-1.5 rounded-lg transition mr-1">
+                                    Assign Priority
+                                </button>
+                                <button th:data-id="${t.id}" @click="activeTicketId = $el.dataset.id; showModal = true"
+                                        class="text-brand hover:text-brandDark font-bold text-xs bg-blue-50 hover:bg-blue-100 px-3 py-1.5 rounded-lg transition">
+                                    Update Status
+                                </button>
                             </td>
+                        </tr>
+                        <tr th:if="${#lists.isEmpty(tickets)}">
+                            <td colspan="5" class="text-center py-6 text-slate-400">No college grievances found.</td>
                         </tr>
                     </tbody>
                 </table>
@@ -113,7 +139,7 @@
         </div>
     </div>
 
-    <!-- Modal -->
+    <!-- Status Modal -->
     <div x-show="showModal" style="display: none;" class="fixed inset-0 z-50 overflow-y-auto" aria-labelledby="modal-title" role="dialog" aria-modal="true">
         <div class="flex items-end justify-center min-h-screen pt-4 px-4 pb-20 text-center sm:block sm:p-0">
             <div x-show="showModal" x-transition.opacity class="fixed inset-0 bg-slate-900 bg-opacity-75 transition-opacity" @click="showModal = false"></div>
@@ -145,6 +171,46 @@
                     <div class="bg-slate-50 px-4 py-3 sm:px-6 sm:flex sm:flex-row-reverse">
                         <button type="submit" class="w-full inline-flex justify-center rounded-lg border border-transparent shadow-sm px-5 py-2.5 bg-indigo-600 text-base font-bold text-white hover:bg-indigo-700 sm:ml-3 sm:w-auto sm:text-sm">Update Ticket</button>
                         <button type="button" @click="showModal = false" class="mt-3 w-full inline-flex justify-center rounded-lg border border-slate-300 shadow-sm px-5 py-2.5 bg-white text-base font-bold text-slate-700 hover:bg-slate-50 sm:mt-0 sm:ml-3 sm:w-auto sm:text-sm">Cancel</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- Priority Assignment Modal -->
+    <div x-show="showPriorityModal" style="display: none;" class="fixed inset-0 z-50 overflow-y-auto" role="dialog" aria-modal="true">
+        <div class="flex items-end justify-center min-h-screen pt-4 px-4 pb-20 text-center sm:block sm:p-0">
+            <div x-show="showPriorityModal" x-transition.opacity class="fixed inset-0 bg-slate-900 bg-opacity-75 transition-opacity" @click="showPriorityModal = false"></div>
+            <span class="hidden sm:inline-block sm:align-middle sm:h-screen">&#8203;</span>
+            <div x-show="showPriorityModal" x-transition class="inline-block align-bottom bg-white rounded-2xl text-left overflow-hidden shadow-xl transform transition-all sm:my-8 sm:align-middle sm:max-w-md w-full">
+                <form action="/admin/grievance/priority" method="POST">
+                    <input type="hidden" name="sourceDept" value="COLLEGE">
+                    <input type="hidden" name="id" :value="activeTicketId">
+                    <div class="bg-white px-5 pt-5 pb-4">
+                        <h3 class="text-lg font-bold text-slate-900 mb-2 flex items-center gap-2">
+                            <i data-lucide="shield-alert" class="w-5 h-5 text-indigo-600"></i> Assign / Change Priority
+                        </h3>
+                        <p class="text-xs text-slate-500 mb-4">
+                            Select priority level for this college grievance. SLA deadlines will be calculated automatically based on the original submission date.
+                        </p>
+                        <div class="mb-4">
+                            <label class="block text-sm font-bold text-slate-700 mb-1">Priority Level <span class="text-red-500">*</span></label>
+                            <select name="priority" class="w-full border border-slate-300 rounded-lg p-2.5 text-sm font-medium focus:ring-indigo-500 focus:border-indigo-500" required>
+                                <option value="" disabled :selected="!currentPriority">Select Priority</option>
+                                <option value="LOW" :selected="currentPriority === 'LOW'">Low (7 Days SLA)</option>
+                                <option value="MEDIUM" :selected="currentPriority === 'MEDIUM'">Medium (5 Days SLA)</option>
+                                <option value="HIGH" :selected="currentPriority === 'HIGH'">High (2 Days SLA)</option>
+                                <option value="CRITICAL" :selected="currentPriority === 'CRITICAL'">Critical (24 Hours SLA)</option>
+                            </select>
+                        </div>
+                        <div class="mb-2">
+                            <label class="block text-sm font-bold text-slate-700 mb-1">Mandatory Reason / Justification <span class="text-red-500">*</span></label>
+                            <textarea name="reason" rows="3" class="w-full border border-slate-300 rounded-lg p-2.5 text-sm focus:ring-indigo-500 focus:border-indigo-500" placeholder="Provide justification for this priority rating (recorded in audit log)..." required minlength="5"></textarea>
+                        </div>
+                    </div>
+                    <div class="bg-slate-50 px-5 py-3 sm:flex sm:flex-row-reverse gap-2">
+                        <button type="submit" class="w-full inline-flex justify-center rounded-lg px-4 py-2 bg-indigo-600 text-sm font-bold text-white hover:bg-indigo-700 sm:w-auto">Save Priority</button>
+                        <button type="button" @click="showPriorityModal = false" class="mt-2 sm:mt-0 w-full inline-flex justify-center rounded-lg border border-slate-300 px-4 py-2 bg-white text-sm font-bold text-slate-700 hover:bg-slate-50 sm:w-auto">Cancel</button>
                     </div>
                 </form>
             </div>

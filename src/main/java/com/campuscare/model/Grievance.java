@@ -54,8 +54,25 @@ public class Grievance {
     private String collegeBlock;
     private String classroomOrLab;
 
+    // Administrative Grievance specific fields
+    private String accusedAdminName;
+    private String accusedAdminDesignation;
+    private String accusedAdminUsername;
+    private String administrativeDepartment;
+    private String concernCategory;
+    private String incidentDate;
+    private String incidentLocation;
+
+    @Column(length = 4000)
+    private String investigationNotes; // Strictly confidential internal investigation notes
+
+    private String assignedReviewer; // Username of independent reviewer
+
+    @Column(length = 2000)
+    private String studentUpdateNotes; // Update message visible to student
+
     @Enumerated(EnumType.STRING)
-    private Priority priority;
+    private Priority priority; // Nullable: unassessed until assigned by administrator
 
     @Enumerated(EnumType.STRING)
     private GrievanceStatus status;
@@ -77,6 +94,10 @@ public class Grievance {
     @OneToMany(mappedBy = "grievance", cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.LAZY)
     @JsonIgnore
     private List<Attachment> attachments = new ArrayList<>();
+
+    @OneToMany(mappedBy = "grievance", cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.LAZY)
+    @JsonIgnore
+    private List<PriorityAuditLog> priorityAuditLogs = new ArrayList<>();
 
     @CreatedDate
     @Column(updatable = false)
@@ -128,6 +149,29 @@ public class Grievance {
     public void setCollegeBlock(String collegeBlock) { this.collegeBlock = collegeBlock; }
     public String getClassroomOrLab() { return classroomOrLab; }
     public void setClassroomOrLab(String classroomOrLab) { this.classroomOrLab = classroomOrLab; }
+
+    public String getAccusedAdminName() { return accusedAdminName; }
+    public void setAccusedAdminName(String accusedAdminName) { this.accusedAdminName = accusedAdminName; }
+    public String getAccusedAdminDesignation() { return accusedAdminDesignation; }
+    public void setAccusedAdminDesignation(String accusedAdminDesignation) { this.accusedAdminDesignation = accusedAdminDesignation; }
+    public String getAccusedAdminUsername() { return accusedAdminUsername; }
+    public void setAccusedAdminUsername(String accusedAdminUsername) { this.accusedAdminUsername = accusedAdminUsername; }
+    public String getAdministrativeDepartment() { return administrativeDepartment; }
+    public void setAdministrativeDepartment(String administrativeDepartment) { this.administrativeDepartment = administrativeDepartment; }
+    public String getConcernCategory() { return concernCategory; }
+    public void setConcernCategory(String concernCategory) { this.concernCategory = concernCategory; }
+    public String getIncidentDate() { return incidentDate; }
+    public void setIncidentDate(String incidentDate) { this.incidentDate = incidentDate; }
+    public String getIncidentLocation() { return incidentLocation; }
+    public void setIncidentLocation(String incidentLocation) { this.incidentLocation = incidentLocation; }
+
+    public String getInvestigationNotes() { return investigationNotes; }
+    public void setInvestigationNotes(String investigationNotes) { this.investigationNotes = investigationNotes; }
+    public String getAssignedReviewer() { return assignedReviewer; }
+    public void setAssignedReviewer(String assignedReviewer) { this.assignedReviewer = assignedReviewer; }
+    public String getStudentUpdateNotes() { return studentUpdateNotes; }
+    public void setStudentUpdateNotes(String studentUpdateNotes) { this.studentUpdateNotes = studentUpdateNotes; }
+
     public Priority getPriority() { return priority; }
     public void setPriority(Priority priority) { this.priority = priority; }
     public GrievanceStatus getStatus() { return status; }
@@ -169,6 +213,14 @@ public class Grievance {
         attachment.setGrievance(this);
     }
 
+    public List<PriorityAuditLog> getPriorityAuditLogs() {
+        return priorityAuditLogs != null ? priorityAuditLogs : new ArrayList<>();
+    }
+
+    public void setPriorityAuditLogs(List<PriorityAuditLog> priorityAuditLogs) {
+        this.priorityAuditLogs = priorityAuditLogs;
+    }
+
     public List<Attachment> getStudentEvidenceAttachments() {
         if (attachments == null) return List.of();
         return attachments.stream()
@@ -181,6 +233,44 @@ public class Grievance {
         return attachments.stream()
                 .filter(a -> a.getUploadType() == UploadType.RESOLVER_PROOF)
                 .toList();
+    }
+
+    public boolean isUnassessed() {
+        return priority == null;
+    }
+
+    public boolean isAdministrative() {
+        return grievanceType == GrievanceType.ADMINISTRATIVE;
+    }
+
+    public boolean isCollege() {
+        return grievanceType == GrievanceType.COLLEGE;
+    }
+
+    public boolean isHostel() {
+        return grievanceType == GrievanceType.HOSTEL;
+    }
+
+    public void recalculateSlaDeadline() {
+        if (this.priority == null) {
+            this.slaDeadline = null;
+            return;
+        }
+        LocalDateTime baseTime = this.createdAt != null ? this.createdAt : LocalDateTime.now();
+        switch (this.priority) {
+            case CRITICAL -> this.slaDeadline = baseTime.plusHours(24);
+            case HIGH -> this.slaDeadline = baseTime.plusDays(2);
+            case MEDIUM -> this.slaDeadline = baseTime.plusDays(5);
+            case LOW -> this.slaDeadline = baseTime.plusDays(7);
+        }
+    }
+
+    public void appendResolutionNote(String note) {
+        if (this.resolutionNotes == null || this.resolutionNotes.trim().isEmpty()) {
+            this.resolutionNotes = note;
+        } else {
+            this.resolutionNotes = this.resolutionNotes + "\n" + note;
+        }
     }
 
     public String getResolutionTimeFormatted() {
@@ -198,7 +288,7 @@ public class Grievance {
     }
 
     public boolean isOverdue() {
-        if (slaDeadline == null || status == GrievanceStatus.RESOLVED || status == GrievanceStatus.AWAITING_VERIFICATION) {
+        if (priority == null || slaDeadline == null || status == GrievanceStatus.RESOLVED || status == GrievanceStatus.AWAITING_VERIFICATION) {
             return false;
         }
         return LocalDateTime.now().isAfter(slaDeadline);

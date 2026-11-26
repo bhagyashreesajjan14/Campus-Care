@@ -18,7 +18,8 @@ public class SuperAdminController {
 
     @GetMapping("/dashboard")
     public String dashboard(Model model) {
-        model.addAttribute("grievances", grievanceService.getAllGrievances());
+        // REQUIREMENT 5: Administrative Grievances must never appear in ordinary Super Admin dashboards
+        model.addAttribute("grievances", grievanceService.getGrievancesForSuperAdmin());
         return "super-admin-dashboard";
     }
 }

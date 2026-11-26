@@ -26,8 +26,8 @@ public class EmailService {
             message.setTo(toEmail);
             message.setSubject("Ticket Created: #" + ticketId + " - " + title);
             message.setText("Dear Student,\n\nYour grievance (Ticket ID: #" + ticketId
-                    + ") has been successfully submitted and assigned to the " + assignedDept
-                    + " department.\n\nWe will notify you once there is an update.\n\nRegards,\nCampusCare Team");
+                    + ") has been successfully submitted and assigned to " + assignedDept
+                    + ".\n\nPriority will be assessed and assigned by authorized administrators.\n\nWe will notify you once there is an update.\n\nRegards,\nCampusCare Team");
             mailSender.send(message);
         } catch (Exception e) {
             System.err.println("Failed to send email receipt: " + e.getMessage());
@@ -67,7 +67,7 @@ public class EmailService {
             body.append("Ticket ID: #").append(grievance.getId()).append("\n");
             body.append("Title: ").append(grievance.getTitle()).append("\n");
             body.append("Description: ").append(grievance.getDescription()).append("\n");
-            body.append("Priority: ").append(grievance.getPriority()).append("\n");
+            body.append("Priority: ").append(grievance.getPriority() != null ? grievance.getPriority() : "UNASSESSED (Review and assign)").append("\n");
             if (grievance.getSlaDeadline() != null) {
                 body.append("SLA Target Deadline: ").append(grievance.getSlaDeadline().format(DATE_FORMATTER)).append("\n");
             }
@@ -99,12 +99,49 @@ public class EmailService {
                         .append("\n");
             }
 
-            body.append("\nLog in to the CampusCare portal to take action.\n\nRegards,\nCampusCare System");
+            body.append("\nLog in to the CampusCare portal to review and assign priority.\n\nRegards,\nCampusCare System");
 
             message.setText(body.toString());
             mailSender.send(message);
         } catch (Exception e) {
             System.err.println("Failed to send resolver alert email: " + e.getMessage());
+        }
+    }
+
+    @Async
+    public void sendAdministrativeGrievanceAlert(String toEmail, Grievance grievance) {
+        if (toEmail == null || toEmail.trim().isEmpty()) return;
+        try {
+            SimpleMailMessage message = new SimpleMailMessage();
+            message.setTo(toEmail);
+            message.setSubject("CONFIDENTIAL: New Administrative Grievance Filed - #" + grievance.getId());
+
+            StringBuilder body = new StringBuilder();
+            body.append("Dear Independent Reviewer,\n\n");
+            body.append("A new confidential Administrative Grievance has been filed and routed for independent review.\n\n");
+            body.append("----- COMPLAINT OVERVIEW -----\n");
+            body.append("Ticket ID: #CC-").append(grievance.getId()).append("\n");
+            body.append("Concern Category: ").append(grievance.getConcernCategory() != null ? grievance.getConcernCategory() : grievance.getCategory()).append("\n");
+            body.append("Subject: ").append(grievance.getTitle()).append("\n");
+            body.append("Department Involved: ").append(grievance.getAdministrativeDepartment() != null ? grievance.getAdministrativeDepartment() : "General Administration").append("\n");
+            body.append("Accused Administrator: ").append(grievance.getAccusedAdminName() != null ? grievance.getAccusedAdminName() : "Not specified").append("\n");
+            body.append("Designation: ").append(grievance.getAccusedAdminDesignation() != null ? grievance.getAccusedAdminDesignation() : "Not specified").append("\n");
+            body.append("Incident Date: ").append(grievance.getIncidentDate() != null ? grievance.getIncidentDate() : "N/A").append("\n");
+            body.append("Incident Location: ").append(grievance.getIncidentLocation() != null ? grievance.getIncidentLocation() : "N/A").append("\n\n");
+
+            if (Boolean.TRUE.equals(grievance.getAnonymous())) {
+                body.append("Complainant: [CONFIDENTIAL ANONYMOUS SUBMISSION]\n\n");
+            } else {
+                body.append("Complainant Name: ").append(grievance.getStudentName() != null ? grievance.getStudentName() : "Student").append("\n\n");
+            }
+
+            body.append("Please log in to the Independent Reviewer Dashboard to assess priority and commence investigation.\n\n");
+            body.append("Regards,\nCampusCare Confidential Grievance System");
+
+            message.setText(body.toString());
+            mailSender.send(message);
+        } catch (Exception e) {
+            System.err.println("Failed to send administrative alert email: " + e.getMessage());
         }
     }
 

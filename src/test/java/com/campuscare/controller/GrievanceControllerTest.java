@@ -20,6 +20,7 @@ import java.util.List;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.when;
 
 class GrievanceControllerTest {
@@ -116,6 +117,80 @@ class GrievanceControllerTest {
 
         ResponseStatusException ex = assertThrows(ResponseStatusException.class, () ->
                 controller.getAttachment(3L, auth)
+        );
+        assertEquals(HttpStatus.FORBIDDEN, ex.getStatusCode());
+    }
+
+    @Test
+    void testGetAttachment_AdministrativeGrievance_ReviewerPermitted() {
+        Grievance grievance = new Grievance();
+        grievance.setId(20L);
+        grievance.setGrievanceType(GrievanceType.ADMINISTRATIVE);
+        grievance.setSubmittedBy("anonymous_student");
+
+        Attachment attachment = new Attachment();
+        attachment.setId(5L);
+        attachment.setStoredFileName("confidential_evidence.pdf");
+        attachment.setGrievance(grievance);
+
+        when(attachmentRepository.findById(5L)).thenReturn(Optional.of(attachment));
+        Resource mockResource = new ByteArrayResource("secret".getBytes());
+        when(fileStorageService.loadFileAsResource("confidential_evidence.pdf")).thenReturn(mockResource);
+        when(grievanceService.isAccused(any(), eq("reviewer1"), anyString())).thenReturn(false);
+
+        UsernamePasswordAuthenticationToken auth = new UsernamePasswordAuthenticationToken(
+                "reviewer1", "pwd", List.of(new SimpleGrantedAuthority("ROLE_INDEPENDENT_REVIEWER"))
+        );
+
+        ResponseEntity<Resource> response = controller.getAttachment(5L, auth);
+        assertEquals(HttpStatus.OK, response.getStatusCode());
+    }
+
+    @Test
+    void testGetAttachment_AdministrativeGrievance_OrdinaryAdminForbidden() {
+        Grievance grievance = new Grievance();
+        grievance.setId(21L);
+        grievance.setGrievanceType(GrievanceType.ADMINISTRATIVE);
+
+        Attachment attachment = new Attachment();
+        attachment.setId(6L);
+        attachment.setStoredFileName("confidential.pdf");
+        attachment.setGrievance(grievance);
+
+        when(attachmentRepository.findById(6L)).thenReturn(Optional.of(attachment));
+        when(grievanceService.isAccused(any(), anyString(), anyString())).thenReturn(false);
+
+        // Ordinary Dept Admin attempt
+        UsernamePasswordAuthenticationToken auth = new UsernamePasswordAuthenticationToken(
+                "college_admin", "pwd", List.of(new SimpleGrantedAuthority("ROLE_DEPT_ADMIN"))
+        );
+
+        assertThrows(ResponseStatusException.class, () ->
+                controller.getAttachment(6L, auth)
+        );
+    }
+
+    @Test
+    void testGetAttachment_AccusedAdministrator_Forbidden() {
+        Grievance grievance = new Grievance();
+        grievance.setId(22L);
+        grievance.setGrievanceType(GrievanceType.ADMINISTRATIVE);
+        grievance.setAccusedAdminUsername("accused_admin");
+
+        Attachment attachment = new Attachment();
+        attachment.setId(7L);
+        attachment.setStoredFileName("accused_evidence.jpg");
+        attachment.setGrievance(grievance);
+
+        when(attachmentRepository.findById(7L)).thenReturn(Optional.of(attachment));
+        when(grievanceService.isAccused(any(), eq("accused_admin"), anyString())).thenReturn(true);
+
+        UsernamePasswordAuthenticationToken auth = new UsernamePasswordAuthenticationToken(
+                "accused_admin", "pwd", List.of(new SimpleGrantedAuthority("ROLE_SUPER_ADMIN"))
+        );
+
+        ResponseStatusException ex = assertThrows(ResponseStatusException.class, () ->
+                controller.getAttachment(7L, auth)
         );
         assertEquals(HttpStatus.FORBIDDEN, ex.getStatusCode());
     }

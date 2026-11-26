@@ -24,6 +24,8 @@ public class DashboardController {
                 return "redirect:/dept-admin/dashboard";
             } else if (auth.getAuthority().equals("ROLE_SUPER_ADMIN")) {
                 return "redirect:/super-admin/dashboard";
+            } else if (auth.getAuthority().equals("ROLE_INDEPENDENT_REVIEWER")) {
+                return "redirect:/reviewer/dashboard";
             }
         }
         return "redirect:/login";

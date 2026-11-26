@@ -3,6 +3,7 @@ package com.campuscare.service;
 import com.campuscare.model.AppUser;
 import com.campuscare.model.Grievance;
 import com.campuscare.model.GrievanceStatus;
+import com.campuscare.model.GrievanceType;
 import com.campuscare.model.Priority;
 import com.campuscare.model.Resolver;
 import com.campuscare.repository.GrievanceRepository;
@@ -44,7 +45,8 @@ public class SlaEscalationScheduler {
     }
 
     /**
-     * Executes every 15 minutes to inspect un-escalated active tickets that have breached their SLA deadline.
+     * Executes every 15 minutes to inspect assessed active tickets that have breached their SLA deadline.
+     * Unassessed tickets (priority == null) and confidential administrative grievances are excluded.
      */
     @Scheduled(cron = "0 */15 * * * *")
     @Transactional
@@ -64,6 +66,10 @@ public class SlaEscalationScheduler {
 
         for (Grievance grievance : breachedTickets) {
             try {
+                // Safeguard: Unassessed tickets and Administrative grievances must never undergo normal automatic escalation
+                if (grievance.getPriority() == null || grievance.getGrievanceType() == GrievanceType.ADMINISTRATIVE) {
+                    continue;
+                }
                 escalateGrievance(grievance, now);
             } catch (Exception ex) {
                 logger.error("Failed to escalate grievance ID #{}: {}", grievance.getId(), ex.getMessage(), ex);
@@ -77,19 +83,15 @@ public class SlaEscalationScheduler {
         grievance.setEscalatedAt(timestamp);
 
         // 2. Priority escalation
-        Priority currentPriority = grievance.getPriority() != null ? grievance.getPriority() : Priority.MEDIUM;
+        Priority currentPriority = grievance.getPriority();
         Priority newPriority = bumpPriority(currentPriority);
         grievance.setPriority(newPriority);
+        grievance.recalculateSlaDeadline();
 
         // 3. Append internal system audit note
         String formattedTime = timestamp.format(AUDIT_DATE_FORMAT);
-        String auditNote = "[SYSTEM ESCALATION] Ticket breached SLA deadline at " + formattedTime + ". Flagged for Super Admin review.";
-        String existingNotes = grievance.getResolutionNotes();
-        if (existingNotes == null || existingNotes.trim().isEmpty()) {
-            grievance.setResolutionNotes(auditNote);
-        } else {
-            grievance.setResolutionNotes(existingNotes + "\n" + auditNote);
-        }
+        String auditNote = "[SYSTEM ESCALATION] Ticket breached SLA deadline at " + formattedTime + ". Priority escalated to " + newPriority + ". Flagged for Super Admin review.";
+        grievance.appendResolutionNote(auditNote);
 
         // 4. Save updated entity
         Grievance updatedGrievance = grievanceRepository.save(grievance);
@@ -102,7 +104,7 @@ public class SlaEscalationScheduler {
 
     private Priority bumpPriority(Priority currentPriority) {
         if (currentPriority == null) {
-            return Priority.HIGH;
+            return Priority.MEDIUM;
         }
         return switch (currentPriority) {
             case LOW -> Priority.MEDIUM;
@@ -124,7 +126,6 @@ public class SlaEscalationScheduler {
                 }
             }
         } else {
-            // Fallback default admin email
             emailService.sendEscalationAlert("admin@campuscare.com", grievance);
         }
 
@@ -140,7 +141,6 @@ public class SlaEscalationScheduler {
                         grievance.getTitle(), grievance.getPriority());
             }
         } else {
-            // Check AppUser table for Department Admin
             userRepository.findAll().stream()
                     .filter(u -> "ROLE_DEPT_ADMIN".equalsIgnoreCase(u.getRole()))
                     .filter(u -> (u.getDepartment() != null && assignedDept != null &&
@@ -154,4 +154,3 @@ public class SlaEscalationScheduler {
         }
     }
 }
-

@@ -50,6 +50,9 @@ public class SecurityConfig {
                 // Super Admin pages
                 .requestMatchers("/admin/**", "/super-admin/**").hasAnyRole("SUPER_ADMIN", "DEPT_ADMIN")
 
+                // Independent Reviewer pages (Confidential Administrative Grievances)
+                .requestMatchers("/reviewer/**").hasRole("INDEPENDENT_REVIEWER")
+
                 // Everything else
                 .anyRequest().authenticated()
             )

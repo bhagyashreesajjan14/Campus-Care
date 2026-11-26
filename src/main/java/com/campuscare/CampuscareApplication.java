@@ -48,6 +48,26 @@ public class CampuscareApplication {
 				collegeAdmin.setRole("ROLE_DEPT_ADMIN");
 				userRepository.save(collegeAdmin);
 			}
+
+            if (userRepository.findByUsername("reviewer").isEmpty()) {
+				AppUser reviewer = new AppUser();
+				reviewer.setUsername("reviewer");
+				reviewer.setPassword(passwordEncoder.encode("reviewer123"));
+				reviewer.setName("Independent Reviewer");
+				reviewer.setEmail("reviewer@campuscare.com");
+				reviewer.setRole("ROLE_INDEPENDENT_REVIEWER");
+				userRepository.save(reviewer);
+			}
+
+            if (userRepository.findByUsername("reviewer2").isEmpty()) {
+				AppUser reviewer2 = new AppUser();
+				reviewer2.setUsername("reviewer2");
+				reviewer2.setPassword(passwordEncoder.encode("reviewer123"));
+				reviewer2.setName("Dr. Sarah Reviewer");
+				reviewer2.setEmail("sarah.reviewer@campuscare.com");
+				reviewer2.setRole("ROLE_INDEPENDENT_REVIEWER");
+				userRepository.save(reviewer2);
+			}
 		};
 	}
 }

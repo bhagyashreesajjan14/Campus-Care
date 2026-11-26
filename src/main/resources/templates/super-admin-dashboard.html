@@ -125,6 +125,7 @@
                                 <span th:if="${g.isEscalated()}" class="badge bg-danger ms-1">Escalated</span>
                             </td>
                             <td>
+                                <span th:if="${g.priority == null}" class="badge bg-warning text-dark">UNASSESSED</span>
                                 <span th:if="${g.priority != null and g.priority.name() == 'CRITICAL'}" class="badge bg-danger" th:text="${g.priority}"></span>
                                 <span th:if="${g.priority != null and g.priority.name() == 'HIGH'}" class="badge bg-warning text-dark" th:text="${g.priority}"></span>
                                 <span th:if="${g.priority != null and g.priority.name() == 'MEDIUM'}" class="badge bg-primary" th:text="${g.priority}"></span>
@@ -151,11 +152,12 @@
                                 </div>
                             </td>
                             <td>
-                                <span th:if="${g.isEscalated()}" class="badge bg-danger">
+                                <span th:if="${g.priority == null}" class="badge bg-warning text-dark">PENDING ASSESSMENT</span>
+                                <span th:if="${g.priority != null and g.isEscalated()}" class="badge bg-danger">
                                     <i class="bi bi-exclamation-triangle-fill"></i> ESCALATED
                                 </span>
-                                <span th:if="${!g.isEscalated() && g.overdue}" class="badge bg-danger">OVERDUE</span>
-                                <span th:if="${!g.isEscalated() && !g.overdue && g.status.name() != 'RESOLVED'}" class="badge bg-success">ON TIME</span>
+                                <span th:if="${g.priority != null and !g.isEscalated() && g.overdue}" class="badge bg-danger">OVERDUE</span>
+                                <span th:if="${g.priority != null and !g.isEscalated() && !g.overdue && g.status.name() != 'RESOLVED'}" class="badge bg-success">ON TIME</span>
                                 <span th:if="${g.status.name() == 'RESOLVED'}" class="badge bg-success">RESOLVED</span>
                             </td>
                         </tr>

@@ -87,6 +87,32 @@ class SlaEscalationSchedulerTest {
     }
 
     @Test
+    void testRunEscalationCycle_UnassessedAndAdministrativeTicketsNotEscalated() {
+        // Unassessed ticket (priority = null)
+        Grievance unassessed = new Grievance();
+        unassessed.setId(99L);
+        unassessed.setPriority(null);
+        unassessed.setGrievanceType(GrievanceType.COLLEGE);
+
+        // Administrative ticket (confidential, excluded from normal automatic scheduler)
+        Grievance administrative = new Grievance();
+        administrative.setId(100L);
+        administrative.setPriority(Priority.HIGH);
+        administrative.setGrievanceType(GrievanceType.ADMINISTRATIVE);
+
+        when(grievanceRepository.findBreachedTickets(anyList(), any(LocalDateTime.class)))
+                .thenReturn(List.of(unassessed, administrative));
+
+        scheduler.runEscalationCycle();
+
+        // Neither should be saved or escalated
+        verify(grievanceRepository, never()).save(unassessed);
+        verify(grievanceRepository, never()).save(administrative);
+        assertFalse(unassessed.isEscalated());
+        assertFalse(administrative.isEscalated());
+    }
+
+    @Test
     void testRunEscalationCycle_NoBreachedTickets() {
         when(grievanceRepository.findBreachedTickets(anyList(), any(LocalDateTime.class)))
                 .thenReturn(List.of());

@@ -19,6 +19,12 @@ public interface GrievanceRepository extends JpaRepository<Grievance, Long> {
 
     List<Grievance> findByDepartment(Department department);
 
+    List<Grievance> findByDepartmentAndGrievanceTypeNot(Department department, GrievanceType grievanceType);
+
+    List<Grievance> findByGrievanceType(GrievanceType grievanceType);
+
+    List<Grievance> findByGrievanceTypeNot(GrievanceType grievanceType);
+
     List<Grievance> findBySubmittedByAndGrievanceType(String submittedBy, GrievanceType grievanceType);
 
     long countBySubmittedByAndGrievanceTypeAndStatus(String submittedBy, GrievanceType grievanceType, GrievanceStatus status);
@@ -27,24 +33,24 @@ public interface GrievanceRepository extends JpaRepository<Grievance, Long> {
 
     List<Grievance> findByAssignedDepartment(String assignedDepartment);
 
+    List<Grievance> findByAssignedDepartmentAndGrievanceType(String assignedDepartment, GrievanceType grievanceType);
+
+    long countByAssignedDepartmentAndGrievanceType(String assignedDepartment, GrievanceType grievanceType);
+
+    long countByAssignedDepartmentAndGrievanceTypeAndStatus(String assignedDepartment, GrievanceType grievanceType, GrievanceStatus status);
+
     long countByAssignedDepartment(String assignedDepartment);
 
     long countByAssignedDepartmentAndStatus(String assignedDepartment, GrievanceStatus status);
 
-    @Query("SELECT g FROM Grievance g WHERE g.status IN :statuses AND g.slaDeadline < :now AND g.isEscalated = false")
+    @Query("SELECT g FROM Grievance g WHERE g.status IN :statuses AND g.slaDeadline < :now AND g.isEscalated = false AND g.priority IS NOT NULL AND g.grievanceType != com.campuscare.model.GrievanceType.ADMINISTRATIVE")
     List<Grievance> findBreachedTickets(
             @Param("statuses") List<GrievanceStatus> statuses,
             @Param("now") LocalDateTime now
     );
 
-    List<Grievance> findByStatusInAndSlaDeadlineBeforeAndIsEscalatedFalse(
+    List<Grievance> findByStatusInAndSlaDeadlineBeforeAndIsEscalatedFalseAndPriorityIsNotNull(
             List<GrievanceStatus> statuses,
             LocalDateTime deadline
     );
-
-    default List<Grievance> findByStatusInAndSlaDeadlineBeforeAndEscalatedFalse(
-            List<GrievanceStatus> statuses,
-            LocalDateTime deadline) {
-        return findByStatusInAndSlaDeadlineBeforeAndIsEscalatedFalse(statuses, deadline);
-    }
 }

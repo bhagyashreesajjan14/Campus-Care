@@ -22,14 +22,14 @@ public class AnalyticsController {
     }
 
     @GetMapping
-    @SuppressWarnings("null")
     public Map<String, Object> getAnalytics() {
-        List<Grievance> allGrievances = grievanceService.getAllGrievances();
+        // Exclude confidential administrative grievances from ordinary analytics
+        List<Grievance> grievances = grievanceService.getGrievancesForSuperAdmin();
         
         Map<String, Object> analytics = new HashMap<>();
         
         // 1. Ticket distribution by department
-        Map<String, Long> byDepartment = allGrievances.stream()
+        Map<String, Long> byDepartment = grievances.stream()
                 .filter(g -> g.getAssignedDepartment() != null)
                 .collect(Collectors.groupingBy(Grievance::getAssignedDepartment, Collectors.counting()));
         analytics.put("distributionByDepartment", byDepartment);
@@ -37,8 +37,8 @@ public class AnalyticsController {
         // 2. SLA breach rate per department
         Map<String, Object> slaCompliance = new HashMap<>();
         for (String dept : byDepartment.keySet()) {
-            long totalDept = allGrievances.stream().filter(g -> dept.equals(g.getAssignedDepartment())).count();
-            long breached = allGrievances.stream()
+            long totalDept = grievances.stream().filter(g -> dept.equals(g.getAssignedDepartment())).count();
+            long breached = grievances.stream()
                     .filter(g -> dept.equals(g.getAssignedDepartment()) && g.isOverdue())
                     .count();
             Map<String, Long> stats = new HashMap<>();
@@ -50,13 +50,13 @@ public class AnalyticsController {
         analytics.put("slaCompliance", slaCompliance);
         
         // 3. Status breakdown
-        Map<String, Long> statusBreakdown = allGrievances.stream()
+        Map<String, Long> statusBreakdown = grievances.stream()
                 .filter(g -> g.getStatus() != null)
                 .collect(Collectors.groupingBy(g -> g.getStatus().name(), Collectors.counting()));
         analytics.put("statusBreakdown", statusBreakdown);
         
         // 4. Average MTTR in hours
-        List<Grievance> resolvedTickets = allGrievances.stream()
+        List<Grievance> resolvedTickets = grievances.stream()
                 .filter(g -> g.getStatus().name().equals("RESOLVED") && g.getCreatedAt() != null && g.getResolvedAt() != null)
                 .collect(Collectors.toList());
         

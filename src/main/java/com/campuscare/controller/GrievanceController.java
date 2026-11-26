@@ -3,6 +3,7 @@ package com.campuscare.controller;
 import com.campuscare.model.AppUser;
 import com.campuscare.model.Attachment;
 import com.campuscare.model.Grievance;
+import com.campuscare.model.GrievanceType;
 import com.campuscare.repository.AttachmentRepository;
 import com.campuscare.repository.UserRepository;
 import com.campuscare.service.FileStorageService;
@@ -39,7 +40,7 @@ public class GrievanceController {
 
     /**
      * Securely serves the attachment (Image preview / PDF download) after verifying
-     * that the requesting user has role-based permission to view the grievance.
+     * role-based and confidentiality permissions.
      */
     @GetMapping("/attachments/{id}")
     @ResponseBody
@@ -56,34 +57,55 @@ public class GrievanceController {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Associated grievance could not be found.");
         }
 
-        // Role-based authorization check
+        AppUser currentUser = userRepository.findByUsername(authentication.getName()).orElse(null);
+        String currentFullName = currentUser != null ? currentUser.getName() : "";
+
+        // Check if the current user is the accused administrator
+        boolean isAccused = grievanceService.isAccused(grievance, authentication.getName(), currentFullName);
+        if (isAccused) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Access denied: The accused administrator cannot access complaint materials.");
+        }
+
         boolean isSuperAdmin = authentication.getAuthorities().stream()
                 .anyMatch(a -> a.getAuthority().equals("ROLE_SUPER_ADMIN"));
         boolean isDeptAdmin = authentication.getAuthorities().stream()
                 .anyMatch(a -> a.getAuthority().equals("ROLE_DEPT_ADMIN"));
+        boolean isReviewer = authentication.getAuthorities().stream()
+                .anyMatch(a -> a.getAuthority().equals("ROLE_INDEPENDENT_REVIEWER"));
         boolean isStudent = authentication.getAuthorities().stream()
                 .anyMatch(a -> a.getAuthority().equals("ROLE_STUDENT"));
 
         boolean authorized = false;
 
-        if (isSuperAdmin) {
-            authorized = true;
-        } else if (isDeptAdmin) {
-            AppUser admin = userRepository.findByUsername(authentication.getName()).orElse(null);
-            if (admin != null) {
-                if (admin.getDepartment() != null && grievance.getDepartment() != null
-                        && admin.getDepartment() == grievance.getDepartment()) {
-                    authorized = true;
-                } else if (admin.getDepartment() != null && grievance.getAssignedDepartment() != null
-                        && admin.getDepartment().name().equalsIgnoreCase(grievance.getAssignedDepartment())) {
-                    authorized = true;
-                } else if (admin.getDepartment() == null) {
+        // Confidential Administrative Grievance rules
+        if (grievance.getGrievanceType() == GrievanceType.ADMINISTRATIVE) {
+            // Ordinary admins (Super Admin and Dept Admin) must NEVER access confidential complaints
+            if (isReviewer && !isAccused) {
+                authorized = true;
+            } else if (isStudent && grievance.getSubmittedBy() != null
+                    && grievance.getSubmittedBy().equalsIgnoreCase(authentication.getName())) {
+                authorized = true;
+            }
+        } else {
+            // Ordinary College and Hostel Grievance rules
+            if (isSuperAdmin) {
+                authorized = true;
+            } else if (isDeptAdmin) {
+                if (currentUser != null) {
+                    if (currentUser.getDepartment() != null && grievance.getDepartment() != null
+                            && currentUser.getDepartment() == grievance.getDepartment()) {
+                        authorized = true;
+                    } else if (currentUser.getDepartment() != null && grievance.getAssignedDepartment() != null
+                            && currentUser.getDepartment().name().equalsIgnoreCase(grievance.getAssignedDepartment())) {
+                        authorized = true;
+                    } else if (currentUser.getDepartment() == null) {
+                        authorized = true;
+                    }
+                }
+            } else if (isStudent) {
+                if (grievance.getSubmittedBy() != null && grievance.getSubmittedBy().equalsIgnoreCase(authentication.getName())) {
                     authorized = true;
                 }
-            }
-        } else if (isStudent) {
-            if (grievance.getSubmittedBy() != null && grievance.getSubmittedBy().equalsIgnoreCase(authentication.getName())) {
-                authorized = true;
             }
         }
 
@@ -98,11 +120,9 @@ public class GrievanceController {
             contentType = MediaType.APPLICATION_OCTET_STREAM_VALUE;
         }
 
-        // Inline disposition enables image rendering & PDF previews in the browser
         return ResponseEntity.ok()
                 .contentType(MediaType.parseMediaType(contentType))
                 .header(HttpHeaders.CONTENT_DISPOSITION, "inline; filename=\"" + attachment.getOriginalFileName() + "\"")
                 .body(resource);
     }
 }
-
