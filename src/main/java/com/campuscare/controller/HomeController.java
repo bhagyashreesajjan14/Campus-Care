@@ -68,7 +68,10 @@ public class HomeController {
     }
 
     @GetMapping("/track")
-    public String trackTicket(@RequestParam String ticketId, Model model, Authentication auth) {
+    public String trackTicket(@RequestParam(required = false) String ticketId, Model model, Authentication auth) {
+        if (ticketId == null || ticketId.trim().isEmpty()) {
+            return "track-ticket";
+        }
         try {
             String numericPart = ticketId.replaceAll("[^0-9]", "");
             if (numericPart.isEmpty()) {
