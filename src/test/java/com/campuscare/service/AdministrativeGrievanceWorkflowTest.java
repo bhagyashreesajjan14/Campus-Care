@@ -28,7 +28,6 @@ class AdministrativeGrievanceWorkflowTest {
     private NotificationService notificationService;
     private ResolverRepository resolverRepository;
     private FileStorageService fileStorageService;
-    private AttachmentRepository attachmentRepository;
     private GrievanceService grievanceService;
 
     @BeforeEach
@@ -40,7 +39,6 @@ class AdministrativeGrievanceWorkflowTest {
         notificationService = Mockito.mock(NotificationService.class);
         resolverRepository = Mockito.mock(ResolverRepository.class);
         fileStorageService = Mockito.mock(FileStorageService.class);
-        attachmentRepository = Mockito.mock(AttachmentRepository.class);
 
         grievanceService = new GrievanceService(
                 grievanceRepository,
@@ -48,7 +46,6 @@ class AdministrativeGrievanceWorkflowTest {
                 notificationService,
                 resolverRepository,
                 fileStorageService,
-                attachmentRepository,
                 priorityAuditLogRepository,
                 userRepository
         );

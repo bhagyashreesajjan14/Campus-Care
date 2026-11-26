@@ -1,7 +1,6 @@
 package com.campuscare.service;
 
 import com.campuscare.model.*;
-import com.campuscare.repository.AttachmentRepository;
 import com.campuscare.repository.GrievanceRepository;
 import com.campuscare.repository.PriorityAuditLogRepository;
 import com.campuscare.repository.ResolverRepository;
@@ -22,7 +21,6 @@ public class GrievanceService {
     private final NotificationService notificationService;
     private final ResolverRepository resolverRepository;
     private final FileStorageService fileStorageService;
-    private final AttachmentRepository attachmentRepository;
     private final PriorityAuditLogRepository priorityAuditLogRepository;
     private final UserRepository userRepository;
 
@@ -31,7 +29,6 @@ public class GrievanceService {
                             NotificationService notificationService,
                             ResolverRepository resolverRepository,
                             FileStorageService fileStorageService,
-                            AttachmentRepository attachmentRepository,
                             PriorityAuditLogRepository priorityAuditLogRepository,
                             UserRepository userRepository) {
         this.grievanceRepository = grievanceRepository;
@@ -39,7 +36,6 @@ public class GrievanceService {
         this.notificationService = notificationService;
         this.resolverRepository = resolverRepository;
         this.fileStorageService = fileStorageService;
-        this.attachmentRepository = attachmentRepository;
         this.priorityAuditLogRepository = priorityAuditLogRepository;
         this.userRepository = userRepository;
     }

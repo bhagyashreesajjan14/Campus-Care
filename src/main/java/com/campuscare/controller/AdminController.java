@@ -5,7 +5,6 @@ import com.campuscare.model.GrievanceStatus;
 import com.campuscare.model.GrievanceType;
 import com.campuscare.model.Priority;
 import com.campuscare.model.UploadType;
-import com.campuscare.repository.GrievanceRepository;
 import com.campuscare.service.GrievanceService;
 import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Controller;
@@ -21,11 +20,9 @@ import java.util.List;
 @RequestMapping("/admin")
 public class AdminController {
 
-    private final GrievanceRepository grievanceRepository;
     private final GrievanceService grievanceService;
 
-    public AdminController(GrievanceRepository grievanceRepository, GrievanceService grievanceService) {
-        this.grievanceRepository = grievanceRepository;
+    public AdminController(GrievanceService grievanceService) {
         this.grievanceService = grievanceService;
     }
 
